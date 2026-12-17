@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pengelola Pengguna — Sistem Keuangan Masjid</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600;700&family=PT+Sans:wght@400;700&family=Spline+Sans+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <header id="app-mobile-header" class="mobile-header"></header>
+
+    <main class="app-main">
+      <div class="container">
+        <header class="page-header">
+          <div>
+            <h1 class="page-title">Pengelola Pengguna</h1>
+            <p class="page-subtitle">Kelola akun pengurus masjid di tabel <code>pengurus</code> Supabase dan atur hak aksesnya.</p>
+          </div>
+          <button type="button" id="open-add-user-btn" class="btn btn--primary">
+            <span id="icon-user-add"></span>
+            <span>Tambah Pengguna</span>
+          </button>
+        </header>
+
+        <div id="user-error-banner" class="banner banner--error" role="alert" hidden></div>
+
+        <!-- Users Table (Desktop) -->
+        <section class="table-card desktop-only-table">
+          <div class="table-scroll">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">Nama Pengguna</th>
+                  <th scope="col">Nomor HP</th>
+                  <th scope="col">Peran</th>
+                  <th scope="col">Hak Akses</th>
+                  <th scope="col" class="text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="user-rows">
+                <tr><td colspan="5" class="empty-state">Memuat data pengurus dari Supabase...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Users List (Mobile) -->
+        <section class="mobile-card-list" id="user-mobile-rows">
+          <div class="card empty-state">Memuat data pengurus dari Supabase...</div>
+        </section>
+      </div>
+    </main>
+
+    <nav id="app-mobile-nav" class="mobile-bottom-nav" aria-label="Navigasi Bawah"></nav>
+  </div>
+
+  <!-- Add / Edit User Modal -->
+  <div id="user-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="user-modal-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 class="modal-title" id="user-modal-title">Tambah Pengguna Baru</h2>
+        <button type="button" id="close-user-modal" class="btn--icon" aria-label="Tutup"></button>
+      </div>
+
+      <div id="user-modal-error" class="banner banner--error" role="alert" hidden>
+        <div class="banner-body">
+          <span id="user-modal-error-icon"></span>
+          <p class="banner-text" id="user-modal-error-text"></p>
+        </div>
+      </div>
+
+      <form id="user-form" class="form-stack">
+        <input type="hidden" id="user-id">
+        <label class="field">
+          <span class="field-label">Nama Lengkap</span>
+          <input id="user-name" type="text" required placeholder="Contoh: Bpk. Budi Santoso" class="input">
+        </label>
+        <label class="field">
+          <span class="field-label">Nomor HP</span>
+          <input id="user-phone" type="tel" inputmode="numeric" required placeholder="0812-0000-0000" class="input">
+        </label>
+        <label class="field">
+          <span class="field-label">Peran Pengguna</span>
+          <select id="user-role" class="select">
+            <option value="Bendahara">Bendahara</option>
+            <option value="Takmir Masjid">Takmir Masjid</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">Hak Akses</span>
+          <select id="user-access" class="select">
+            <option value="full">Penuh (Catat &amp; Laporan)</option>
+            <option value="readonly">Lihat Saja (Takmir)</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">Kata Sandi Login</span>
+          <input id="user-password" type="text" value="123456" required class="input font-mono">
+          <span class="field-hint">Digunakan pengurus saat masuk melalui halaman Login.</span>
+        </label>
+        <div class="form-actions">
+          <button type="button" id="cancel-user-modal" class="btn btn--secondary">Batal</button>
+          <button type="submit" class="btn btn--primary" id="save-user-btn">Simpan Pengguna</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    (async function () {
+      await SKMUI.syncSessionAndShell('pengguna');
+
+      document.getElementById('icon-user-add').innerHTML = SKMUI.icon('userAdd');
+      document.getElementById('close-user-modal').innerHTML = SKMUI.icon('close');
+      document.getElementById('user-modal-error-icon').innerHTML = SKMUI.icon('alertCircle');
+
+      const modal = document.getElementById('user-modal');
+      const roleSelect = document.getElementById('user-role');
+      const accessSelect = document.getElementById('user-access');
+      let cachedUsers = [];
+
+      roleSelect.addEventListener('change', function () {
+        if (!document.getElementById('user-id').value) {
+          accessSelect.value = roleSelect.value === 'Bendahara' ? 'full' : 'readonly';
+        }
+      });
+
+      async function renderUsers() {
+        document.getElementById('user-error-banner').hidden = true;
+        try {
+          cachedUsers = await SKMStore.getUsers();
+        } catch (err) {
+          SKMUI.showErrorBanner('user-error-banner', err.message);
+          document.getElementById('user-rows').innerHTML =
+            '<tr><td colspan="5" class="empty-state">Data pengurus belum dapat dimuat dari Supabase.</td></tr>';
+          document.getElementById('user-mobile-rows').innerHTML =
+            '<div class="card empty-state">Data pengurus belum dapat dimuat dari Supabase.</div>';
+          return;
+        }
+
+        const activeUser = SKMStore.getActiveUserOrDefault();
+        const tbody = document.getElementById('user-rows');
+        const mobileRows = document.getElementById('user-mobile-rows');
+
+        if (!cachedUsers.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Belum ada pengurus di tabel Supabase. Klik Tambah Pengguna.</td></tr>';
+          mobileRows.innerHTML = '<div class="card empty-state">Belum ada pengurus di tabel Supabase.</div>';
+          return;
+        }
+
+        tbody.innerHTML = cachedUsers.map(function (u) {
+          const isSelf = activeUser && activeUser.id === u.id;
+          const badge = u.role === 'Bendahara'
+            ? '<span class="badge badge--accent">Bendahara</span>'
+            : '<span class="badge badge--success">Takmir Masjid</span>';
+          const selfTag = isSelf
+            ? ' <span class="badge badge--neutral" style="margin-left:6px">Sedang Aktif</span>'
+            : '';
+
+          return (
+            '<tr>' +
+              '<td style="font-weight:700">' + SKMUI.escapeHtml(u.name) + selfTag + '</td>' +
+              '<td class="font-mono text-muted tabular-nums nowrap">' + SKMStore.formatPhoneDisplay(u.phone) + '</td>' +
+              '<td class="nowrap">' + badge + '</td>' +
+              '<td>' +
+                '<select class="select select--compact access-select" data-id="' + u.id + '" aria-label="Atur hak akses ' + SKMUI.escapeHtml(u.name) + '" style="min-width:210px">' +
+                  '<option value="full"' + (u.access === 'full' ? ' selected' : '') + '>Penuh (Catat &amp; Laporan)</option>' +
+                  '<option value="readonly"' + (u.access === 'readonly' ? ' selected' : '') + '>Lihat Saja (Takmir)</option>' +
+                '</select>' +
+              '</td>' +
+              '<td class="text-right nowrap">' +
+                '<div style="display:inline-flex;gap:6px">' +
+                  '<button type="button" class="btn--icon btn-edit-user" data-id="' + u.id + '" aria-label="Ubah pengguna">' +
+                    SKMUI.icon('edit', 'icon-sm') +
+                  '</button>' +
+                  '<button type="button" class="btn--icon btn--icon-danger btn-del-user" data-id="' + u.id + '"' + (isSelf ? ' disabled title="Sedang aktif"' : '') + ' aria-label="Hapus pengguna">' +
+                    SKMUI.icon('trash', 'icon-sm') +
+                  '</button>' +
+                '</div>' +
+              '</td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        mobileRows.innerHTML = cachedUsers.map(function (u) {
+          const isSelf = activeUser && activeUser.id === u.id;
+          const badge = u.role === 'Bendahara'
+            ? '<span class="badge badge--accent">Bendahara</span>'
+            : '<span class="badge badge--success">Takmir Masjid</span>';
+          return (
+            '<article class="tx-mobile-card">' +
+              '<div class="tx-mobile-top">' +
+                '<div>' +
+                  '<p class="tx-mobile-title">' + SKMUI.escapeHtml(u.name) + '</p>' +
+                  '<p class="tx-mobile-meta font-mono">' + SKMStore.formatPhoneDisplay(u.phone) + '</p>' +
+                '</div>' +
+                badge +
+              '</div>' +
+              '<div class="tx-mobile-actions">' +
+                '<select class="select select--compact access-select" data-id="' + u.id + '" style="width:auto;flex:1;margin-right:8px">' +
+                  '<option value="full"' + (u.access === 'full' ? ' selected' : '') + '>Penuh (Catat &amp; Laporan)</option>' +
+                  '<option value="readonly"' + (u.access === 'readonly' ? ' selected' : '') + '>Lihat Saja (Takmir)</option>' +
+                '</select>' +
+                '<div style="display:flex;gap:6px">' +
+                  '<button type="button" class="btn--icon btn-edit-user" data-id="' + u.id + '" aria-label="Ubah">' +
+                    SKMUI.icon('edit', 'icon-sm') +
+                  '</button>' +
+                  '<button type="button" class="btn--icon btn--icon-danger btn-del-user" data-id="' + u.id + '"' + (isSelf ? ' disabled' : '') + ' aria-label="Hapus">' +
+                    SKMUI.icon('trash', 'icon-sm') +
+                  '</button>' +
+                '</div>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+
+        document.querySelectorAll('.access-select').forEach(function (sel) {
+          sel.addEventListener('change', async function () {
+            try {
+              await SKMStore.updateUser(sel.dataset.id, { access: sel.value });
+              SKMUI.showToast('Hak akses diperbarui di Supabase');
+              await renderUsers();
+            } catch (err) {
+              SKMUI.showToast(err.message);
+            }
+          });
+        });
+
+        document.querySelectorAll('.btn-edit-user').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            openUserModal(btn.dataset.id);
+          });
+        });
+
+        document.querySelectorAll('.btn-del-user').forEach(function (btn) {
+          btn.addEventListener('click', async function () {
+            try {
+              const res = await SKMStore.deleteUser(btn.dataset.id);
+              if (!res.ok) {
+                SKMUI.showToast(res.message);
+                return;
+              }
+              await renderUsers();
+              SKMUI.showToast('Pengguna dihapus dari Supabase');
+            } catch (err) {
+              SKMUI.showToast(err.message);
+            }
+          });
+        });
+      }
+
+      function openUserModal(userId) {
+        document.getElementById('user-modal-error').hidden = true;
+        if (userId) {
+          const u = cachedUsers.find(function (item) { return item.id === userId; });
+          if (!u) return;
+          document.getElementById('user-modal-title').textContent = 'Ubah Data Pengguna';
+          document.getElementById('user-id').value = u.id;
+          document.getElementById('user-name').value = u.name;
+          document.getElementById('user-phone').value = u.phone;
+          document.getElementById('user-role').value = u.role;
+          document.getElementById('user-access').value = u.access;
+          document.getElementById('user-password').value = u.password || '123456';
+        } else {
+          document.getElementById('user-modal-title').textContent = 'Tambah Pengguna Baru';
+          document.getElementById('user-id').value = '';
+          document.getElementById('user-name').value = '';
+          document.getElementById('user-phone').value = '';
+          document.getElementById('user-role').value = 'Bendahara';
+          document.getElementById('user-access').value = 'full';
+          document.getElementById('user-password').value = '123456';
+        }
+        modal.hidden = false;
+      }
+
+      function closeUserModal() {
+        modal.hidden = true;
+      }
+
+      document.getElementById('open-add-user-btn').addEventListener('click', function () { openUserModal(null); });
+      document.getElementById('close-user-modal').addEventListener('click', closeUserModal);
+      document.getElementById('cancel-user-modal').addEventListener('click', closeUserModal);
+
+      document.getElementById('user-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const errBox = document.getElementById('user-modal-error');
+        const saveBtn = document.getElementById('save-user-btn');
+        errBox.hidden = true;
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Menyimpan...';
+
+        try {
+          const id = document.getElementById('user-id').value;
+          const payload = {
+            name: document.getElementById('user-name').value,
+            phone: document.getElementById('user-phone').value,
+            role: document.getElementById('user-role').value,
+            access: document.getElementById('user-access').value,
+            password: document.getElementById('user-password').value,
+          };
+
+          const res = id ? await SKMStore.updateUser(id, payload) : await SKMStore.addUser(payload);
+          if (!res.ok) {
+            document.getElementById('user-modal-error-text').textContent = res.message;
+            errBox.hidden = false;
+            return;
+          }
+
+          closeUserModal();
+          await renderUsers();
+          SKMUI.showToast(id ? 'Data pengguna diperbarui' : 'Pengguna disimpan ke Supabase');
+        } catch (err) {
+          document.getElementById('user-modal-error-text').textContent = err.message;
+          errBox.hidden = false;
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Simpan Pengguna';
+        }
+      });
+
+      await renderUsers();
+    })();
+  </script>
+</body>
+</html>

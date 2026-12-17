@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catat Pemasukan — Sistem Keuangan Masjid</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600;700&family=PT+Sans:wght@400;700&family=Spline+Sans+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <header id="app-mobile-header" class="mobile-header"></header>
+
+    <main class="app-main">
+      <div class="container container--narrow">
+        <header>
+          <h1 class="page-title">Catat Pemasukan</h1>
+          <p class="page-subtitle">Isi formulir di bawah ini untuk menyimpan pemasukan langsung ke database Supabase.</p>
+        </header>
+
+        <div id="inc-error-banner" class="banner banner--error" role="alert" hidden></div>
+
+        <!-- Access Guard Banner for Readonly Takmir -->
+        <div id="readonly-banner" class="banner banner--warning" role="alert" hidden>
+          <div class="banner-body">
+            <span id="readonly-icon"></span>
+            <div>
+              <p class="banner-title">Akses Lihat Saja (Takmir)</p>
+              <p class="banner-text">Akun Anda saat ini berstatus Lihat Saja. Ubah hak akses di menu Pengelola Pengguna atau masuk sebagai Bendahara untuk menyimpan transaksi.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Confirmation Banner -->
+        <div id="save-banner" class="banner banner--success" role="status" hidden>
+          <div class="banner-body">
+            <span id="save-banner-icon"></span>
+            <div>
+              <p class="banner-title">Pemasukan berhasil disimpan!</p>
+              <p class="banner-text" id="save-banner-detail">Saldo kas Masjid NUR AHDANIAH otomatis diperbarui.</p>
+            </div>
+          </div>
+          <a href="dashboard.html" class="btn btn--secondary btn--sm">Lihat Dashboard</a>
+        </div>
+
+        <!-- Form Card -->
+        <section class="card card--spacious">
+          <form id="income-form" class="form-stack">
+            <label class="field">
+              <span class="field-label">Tanggal Transaksi</span>
+              <input id="inc-date" type="date" class="input" required>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Kategori Pemasukan</span>
+              <select id="inc-category" class="select" required>
+                <option value="Kotak Infak">Kotak Infak</option>
+                <option value="Sedekah">Sedekah</option>
+                <option value="Pembangunan Masjid">Pembangunan Masjid</option>
+                <option value="Ramadan">Ramadan</option>
+                <option value="Hari Besar Islam">Hari Besar Islam (Maulid &amp; Isra Mikraj)</option>
+                <option value="Zakat & Wakaf">Zakat &amp; Wakaf</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Jumlah Uang (Rp)</span>
+              <div class="input-wrap">
+                <span class="input-prefix">Rp</span>
+                <input
+                  id="inc-amount"
+                  type="number"
+                  min="1000"
+                  step="500"
+                  placeholder="1500000"
+                  class="input input--has-prefix tabular-nums"
+                  required
+                >
+              </div>
+              <div class="preset-row" aria-label="Pilih nominal cepat">
+                <button type="button" class="preset-chip" data-amt="100000">+ Rp 100 rb</button>
+                <button type="button" class="preset-chip" data-amt="500000">+ Rp 500 rb</button>
+                <button type="button" class="preset-chip" data-amt="1000000">+ Rp 1 jt</button>
+                <button type="button" class="preset-chip" data-amt="2500000">+ Rp 2,5 jt</button>
+                <button type="button" class="preset-chip" data-amt="5000000">+ Rp 5 jt</button>
+              </div>
+              <span class="field-hint" id="inc-balance-hint">Memuat saldo kas...</span>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Sumber / Donatur (Opsional)</span>
+              <input
+                id="inc-party"
+                type="text"
+                placeholder="Contoh: Jamaah Shalat Jumat / Hamba Allah"
+                class="input"
+              >
+            </label>
+
+            <label class="field">
+              <span class="field-label">Keterangan</span>
+              <textarea
+                id="inc-note"
+                rows="3"
+                placeholder="Contoh: Infak kotak Jumat dari jamaah"
+                class="textarea"
+                required
+              ></textarea>
+            </label>
+
+            <div class="form-actions">
+              <a href="dashboard.html" class="btn btn--secondary">Batal</a>
+              <button type="submit" id="inc-submit-btn" class="btn btn--primary">
+                <span id="inc-save-icon"></span>
+                <span id="inc-submit-label">Simpan Pemasukan</span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Recent Income Entries -->
+        <section class="form-stack" style="gap:10px">
+          <div class="section-header">
+            <h2 class="section-title">Pemasukan Terakhir Dicatat</h2>
+            <a href="laporan.html" class="btn btn--ghost btn--sm" style="color:var(--primary)">Lihat Semua</a>
+          </div>
+          <div id="recent-income-list" class="form-stack" style="gap:10px">
+            <div class="card empty-state">Memuat data pemasukan...</div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <nav id="app-mobile-nav" class="mobile-bottom-nav" aria-label="Navigasi Bawah"></nav>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    (async function () {
+      await SKMUI.syncSessionAndShell('pemasukan');
+
+      document.getElementById('readonly-icon').innerHTML = SKMUI.icon('alertCircle');
+      document.getElementById('save-banner-icon').innerHTML = SKMUI.icon('checkCircle');
+      document.getElementById('inc-save-icon').innerHTML = SKMUI.icon('save');
+
+      const dateInput = document.getElementById('inc-date');
+      dateInput.value = SKMStore.getTodayISO();
+
+      const amountInput = document.getElementById('inc-amount');
+      const submitBtn = document.getElementById('inc-submit-btn');
+      const submitLabel = document.getElementById('inc-submit-label');
+
+      if (!SKMUI.hasFullAccess()) {
+        document.getElementById('readonly-banner').hidden = false;
+        submitBtn.disabled = true;
+      }
+
+      document.querySelectorAll('.preset-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          const add = Number(chip.dataset.amt || 0);
+          const current = Number(amountInput.value || 0);
+          amountInput.value = current + add;
+        });
+      });
+
+      async function refreshMetaAndList() {
+        try {
+          const all = await SKMStore.getTransactions();
+          const summary = SKMStore.computeSummary(all);
+          document.getElementById('inc-balance-hint').textContent =
+            'Saldo kas saat ini: ' + SKMStore.formatCurrency(summary.balance);
+
+          const recent = SKMStore.filterTransactions(all, { type: 'income' }).slice(0, 4);
+          const container = document.getElementById('recent-income-list');
+          if (!recent.length) {
+            container.innerHTML = '<div class="card empty-state">Belum ada pemasukan tercatat di Supabase.</div>';
+            return;
+          }
+          container.innerHTML = recent.map(function (tx) {
+            return (
+              '<article class="tx-mobile-card">' +
+                '<div class="tx-mobile-top">' +
+                  '<div>' +
+                    '<p class="tx-mobile-title">' + SKMUI.escapeHtml(tx.category) + '</p>' +
+                    '<p class="tx-mobile-meta">' + SKMUI.escapeHtml(tx.note) + ' • ' + SKMStore.formatDateShort(tx.date) + '</p>' +
+                  '</div>' +
+                  '<p class="tabular-nums nowrap text-success" style="margin:0;font-size:15px">' +
+                    SKMStore.formatSignedCurrency(tx.amount, 'income') +
+                  '</p>' +
+                '</div>' +
+              '</article>'
+            );
+          }).join('');
+        } catch (err) {
+          SKMUI.showErrorBanner('inc-error-banner', err.message);
+          document.getElementById('inc-balance-hint').textContent = 'Gagal memuat saldo kas.';
+          document.getElementById('recent-income-list').innerHTML =
+            '<div class="card empty-state">Data belum dapat dimuat dari Supabase.</div>';
+        }
+      }
+
+      document.getElementById('income-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (!SKMUI.hasFullAccess()) return;
+
+        document.getElementById('inc-error-banner').hidden = true;
+        document.getElementById('save-banner').hidden = true;
+        submitBtn.disabled = true;
+        submitLabel.textContent = 'Menyimpan...';
+
+        try {
+          const res = await SKMStore.addTransaction({
+            date: dateInput.value,
+            type: 'income',
+            category: document.getElementById('inc-category').value,
+            amount: amountInput.value,
+            party: document.getElementById('inc-party').value,
+            note: document.getElementById('inc-note').value,
+          });
+
+          if (!res.ok) {
+            SKMUI.showErrorBanner('inc-error-banner', res.message);
+            return;
+          }
+
+          document.getElementById('save-banner-detail').textContent =
+            'Pemasukan sebesar ' + SKMStore.formatCurrency(res.transaction.amount) +
+            ' tersimpan di Supabase. Saldo kas Masjid NUR AHDANIAH menjadi ' +
+            SKMStore.formatCurrency(res.summary.balance) + '.';
+          document.getElementById('save-banner').hidden = false;
+
+          amountInput.value = '';
+          document.getElementById('inc-party').value = '';
+          document.getElementById('inc-note').value = '';
+          await refreshMetaAndList();
+          SKMUI.showToast('Pemasukan tersimpan ke Supabase');
+        } catch (err) {
+          SKMUI.showErrorBanner('inc-error-banner', err.message);
+        } finally {
+          if (SKMUI.hasFullAccess()) submitBtn.disabled = false;
+          submitLabel.textContent = 'Simpan Pemasukan';
+        }
+      });
+
+      await refreshMetaAndList();
+    })();
+  </script>
+</body>
+</html>

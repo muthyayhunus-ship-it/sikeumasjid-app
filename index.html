@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Masuk — Sistem Keuangan Masjid</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600;700&family=PT+Sans:wght@400;700&family=Spline+Sans+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="auth-page">
+    <main class="auth-wrap">
+      <!-- Brand Header -->
+      <div class="auth-brand">
+        <div class="brand-mark brand-mark--lg" id="auth-logo"></div>
+        <div>
+          <h1 class="page-title">Sistem Keuangan Masjid</h1>
+          <p class="page-subtitle">Masjid NUR AHDANIAH • Terhubung Cloud Supabase</p>
+        </div>
+      </div>
+
+      <!-- Login Card -->
+      <section class="card card--spacious">
+        <div>
+          <h2 class="section-title" style="font-size:20px">Masuk Pengurus</h2>
+          <p class="page-subtitle">Khusus Bendahara dan Takmir Masjid</p>
+        </div>
+
+        <form id="login-form" class="form-stack" style="margin-top:18px">
+          <div id="login-error" class="banner banner--error" role="alert" hidden>
+            <div class="banner-body">
+              <span id="login-error-icon"></span>
+              <p class="banner-text" id="login-error-text"></p>
+            </div>
+          </div>
+
+          <div id="login-success" class="banner banner--success" role="status" hidden>
+            <div class="banner-body">
+              <span id="login-success-icon"></span>
+              <p class="banner-text" id="login-success-text"></p>
+            </div>
+          </div>
+
+          <label class="field">
+            <span class="field-label">Nomor HP</span>
+            <div class="input-wrap">
+              <span class="input-prefix" id="phone-icon"></span>
+              <input
+                id="phone-input"
+                type="tel"
+                inputmode="numeric"
+                class="input input--has-prefix"
+                required
+                placeholder="0812-3456-7890"
+              >
+            </div>
+          </label>
+
+          <label class="field">
+            <span class="field-label">Kata Sandi</span>
+            <div class="input-wrap">
+              <span class="input-prefix" id="lock-icon"></span>
+              <input
+                id="password-input"
+                type="password"
+                autocomplete="current-password"
+                class="input input--has-prefix input--has-suffix"
+                required
+                placeholder="Masukkan kata sandi"
+              >
+              <button
+                type="button"
+                id="toggle-password-btn"
+                class="input-suffix-btn"
+                aria-label="Tampilkan atau sembunyikan kata sandi"
+              ></button>
+            </div>
+            <span class="field-hint">Akun default awal dari <code>schema.sql</code>: <strong class="font-mono">081284501122</strong> / <strong class="font-mono">123456</strong></span>
+          </label>
+
+          <button type="submit" class="btn btn--primary btn--full" id="login-submit-btn">
+            <span id="login-btn-icon"></span>
+            <span id="login-btn-label">Masuk ke Sistem</span>
+          </button>
+        </form>
+
+        <!-- First-time Bendahara Setup (hanya tampil jika tabel pengurus masih kosong) -->
+        <div id="first-setup-box" hidden style="margin-top:20px;padding-top:16px;border-top:1px solid var(--surface-high)">
+          <p class="field-label" style="margin:0">Belum ada pengurus terdaftar di database</p>
+          <p class="page-subtitle" style="margin:4px 0 12px">Buat akun Bendahara pertama langsung ke tabel <code>pengurus</code> Supabase:</p>
+          <form id="setup-form" class="form-stack" style="gap:12px">
+            <input id="setup-name" type="text" class="input input--compact" required placeholder="Nama Bendahara (mis. H. Ahmad Fauzi)">
+            <input id="setup-phone" type="tel" inputmode="numeric" class="input input--compact" required placeholder="Nomor HP (mis. 081284501122)">
+            <input id="setup-password" type="text" class="input input--compact font-mono" required value="123456" placeholder="Kata sandi">
+            <button type="submit" class="btn btn--secondary btn--sm" id="setup-submit-btn">Buat Bendahara Pertama</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Public Transparency Callout -->
+      <div class="public-callout">
+        <div>
+          <p class="field-label" style="margin:0">Anda Jamaah Masjid?</p>
+          <p class="page-subtitle" style="margin:2px 0 0">Lihat laporan keuangan masjid tanpa perlu login.</p>
+        </div>
+        <a href="transparansi.html" class="btn btn--secondary btn--sm">
+          <span>Transparansi</span>
+          <span id="public-arrow-icon"></span>
+        </a>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    (function () {
+      document.getElementById('auth-logo').innerHTML = SKMUI.mosqueLogoSvg(38);
+      document.getElementById('phone-icon').innerHTML = SKMUI.icon('phone');
+      document.getElementById('lock-icon').innerHTML = SKMUI.icon('lock');
+      document.getElementById('login-btn-icon').innerHTML = SKMUI.icon('login');
+      document.getElementById('login-error-icon').innerHTML = SKMUI.icon('alertCircle');
+      document.getElementById('login-success-icon').innerHTML = SKMUI.icon('checkCircle');
+      document.getElementById('public-arrow-icon').innerHTML = SKMUI.icon('arrowForward', 'icon-sm');
+
+      const toggleBtn = document.getElementById('toggle-password-btn');
+      const pwdInput = document.getElementById('password-input');
+      const phoneInput = document.getElementById('phone-input');
+      const submitBtn = document.getElementById('login-submit-btn');
+      const submitLabel = document.getElementById('login-btn-label');
+      toggleBtn.innerHTML = SKMUI.icon('eye');
+
+      toggleBtn.addEventListener('click', function () {
+        if (pwdInput.type === 'password') {
+          pwdInput.type = 'text';
+          toggleBtn.innerHTML = SKMUI.icon('eyeOff');
+        } else {
+          pwdInput.type = 'password';
+          toggleBtn.innerHTML = SKMUI.icon('eye');
+        }
+      });
+
+      // Check if pengurus table is reachable and empty
+      (async function checkPengurusTable() {
+        try {
+          const users = await SKMStore.getUsers();
+          if (users.length === 0) {
+            document.getElementById('first-setup-box').hidden = false;
+          }
+        } catch (err) {
+          document.getElementById('login-error-text').textContent = err.message;
+          document.getElementById('login-error').hidden = false;
+        }
+      })();
+
+      document.getElementById('login-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const errBox = document.getElementById('login-error');
+        const okBox = document.getElementById('login-success');
+        errBox.hidden = true;
+        okBox.hidden = true;
+
+        submitBtn.disabled = true;
+        submitLabel.textContent = 'Memeriksa akun...';
+
+        try {
+          const res = await SKMStore.loginWithCredentials(phoneInput.value, pwdInput.value);
+          if (!res.ok) {
+            document.getElementById('login-error-text').textContent = res.message;
+            errBox.hidden = false;
+            return;
+          }
+
+          document.getElementById('login-success-text').textContent =
+            'Berhasil masuk sebagai ' + res.user.name + ' (' + res.user.role + '). Mengarahkan ke Dashboard...';
+          okBox.hidden = false;
+          setTimeout(function () {
+            window.location.href = 'dashboard.html';
+          }, 400);
+        } catch (err) {
+          document.getElementById('login-error-text').textContent = err.message;
+          errBox.hidden = false;
+        } finally {
+          submitBtn.disabled = false;
+          submitLabel.textContent = 'Masuk ke Sistem';
+        }
+      });
+
+      document.getElementById('setup-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const errBox = document.getElementById('login-error');
+        const setupBtn = document.getElementById('setup-submit-btn');
+        errBox.hidden = true;
+        setupBtn.disabled = true;
+        setupBtn.textContent = 'Menyimpan...';
+
+        try {
+          const res = await SKMStore.addUser({
+            name: document.getElementById('setup-name').value,
+            phone: document.getElementById('setup-phone').value,
+            role: 'Bendahara',
+            access: 'full',
+            password: document.getElementById('setup-password').value,
+          });
+          if (!res.ok) {
+            document.getElementById('login-error-text').textContent = res.message;
+            errBox.hidden = false;
+            return;
+          }
+          phoneInput.value = res.user.phone;
+          pwdInput.value = res.user.password;
+          document.getElementById('first-setup-box').hidden = true;
+          SKMUI.showToast('Akun Bendahara dibuat. Silakan klik Masuk ke Sistem.');
+        } catch (err) {
+          document.getElementById('login-error-text').textContent = err.message;
+          errBox.hidden = false;
+        } finally {
+          setupBtn.disabled = false;
+          setupBtn.textContent = 'Buat Bendahara Pertama';
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

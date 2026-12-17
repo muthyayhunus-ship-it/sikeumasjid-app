@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Sistem Keuangan Masjid</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600;700&family=PT+Sans:wght@400;700&family=Spline+Sans+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <header id="app-mobile-header" class="mobile-header"></header>
+
+    <main class="app-main">
+      <div class="container">
+        <!-- Page Header -->
+        <header class="page-header">
+          <div>
+            <h1 class="page-title">Dashboard Keuangan</h1>
+            <p class="page-subtitle" id="dashboard-subtitle">Memuat data dari Supabase...</p>
+          </div>
+          <div class="header-actions">
+            <select id="dash-period" class="select select--compact" aria-label="Pilih periode ringkasan" style="width:auto;min-width:170px">
+              <option value="all">Semua Periode</option>
+            </select>
+            <a href="pemasukan.html" class="btn btn--primary">
+              <span id="btn-inc-icon"></span>
+              <span>Catat Pemasukan</span>
+            </a>
+            <a href="pengeluaran.html" class="btn btn--secondary">
+              <span id="btn-exp-icon"></span>
+              <span>Catat Pengeluaran</span>
+            </a>
+          </div>
+        </header>
+
+        <div id="dash-error" class="banner banner--error" role="alert" hidden></div>
+
+        <!-- Summary Cards -->
+        <section aria-label="Ringkasan Keuangan" class="metrics-grid">
+          <article class="card metric-card">
+            <header class="metric-head">
+              <h2 class="metric-label">Total Pemasukan</h2>
+              <span class="metric-icon metric-icon--success" id="icon-total-in"></span>
+            </header>
+            <div>
+              <p class="metric-value metric-value--success tabular-nums" id="dash-total-in">Rp 0</p>
+              <p class="metric-caption" id="dash-period-label-in">Semua Periode</p>
+            </div>
+          </article>
+
+          <article class="card metric-card">
+            <header class="metric-head">
+              <h2 class="metric-label">Total Pengeluaran</h2>
+              <span class="metric-icon metric-icon--error" id="icon-total-out"></span>
+            </header>
+            <div>
+              <p class="metric-value metric-value--error tabular-nums" id="dash-total-out">Rp 0</p>
+              <p class="metric-caption" id="dash-period-label-out">Semua Periode</p>
+            </div>
+          </article>
+
+          <article class="card card--primary metric-card">
+            <header class="metric-head">
+              <h2 class="metric-label">Saldo Kas Saat Ini</h2>
+              <span class="metric-icon metric-icon--primary" id="icon-wallet"></span>
+            </header>
+            <div>
+              <p class="metric-value metric-value--primary tabular-nums" id="dash-balance">Rp 0</p>
+              <p class="metric-caption">Total Pemasukan - Total Pengeluaran</p>
+            </div>
+          </article>
+        </section>
+
+        <!-- Quick Actions on small screens -->
+        <div class="quick-actions-mobile">
+          <a href="pemasukan.html" class="btn btn--primary btn--sm">Pemasukan</a>
+          <a href="pengeluaran.html" class="btn btn--secondary btn--sm">Pengeluaran</a>
+        </div>
+
+        <!-- Category Breakdown -->
+        <section class="breakdown-grid" aria-label="Ringkasan Kategori Dana">
+          <article class="card">
+            <h2 class="section-title">Sumber Pemasukan</h2>
+            <p class="page-subtitle">Rincian berdasarkan kategori dana pada periode terpilih</p>
+            <div class="bar-list" id="dash-income-bars">
+              <p class="page-subtitle">Memuat data...</p>
+            </div>
+          </article>
+          <article class="card">
+            <h2 class="section-title">Penyaluran Pengeluaran</h2>
+            <p class="page-subtitle">Rincian penggunaan dana masjid pada periode terpilih</p>
+            <div class="bar-list" id="dash-expense-bars">
+              <p class="page-subtitle">Memuat data...</p>
+            </div>
+          </article>
+        </section>
+
+        <!-- Recent Transactions -->
+        <section class="form-stack" style="gap:12px">
+          <div class="section-header">
+            <h2 class="section-title">Daftar Transaksi Terbaru</h2>
+            <a href="laporan.html" class="btn btn--ghost btn--sm" style="color:var(--primary)">
+              <span>Lihat Semua Laporan</span>
+              <span id="icon-arrow-all"></span>
+            </a>
+          </div>
+
+          <!-- Desktop Table -->
+          <div class="table-card desktop-only-table">
+            <div class="table-scroll">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Tanggal</th>
+                    <th scope="col">Kategori</th>
+                    <th scope="col">Keterangan</th>
+                    <th scope="col">Jenis</th>
+                    <th scope="col" class="text-right">Nominal</th>
+                  </tr>
+                </thead>
+                <tbody id="dash-table-body">
+                  <tr><td colspan="5" class="empty-state">Memuat transaksi dari Supabase...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Mobile Card List -->
+          <div class="mobile-card-list" id="dash-mobile-list">
+            <div class="card empty-state">Memuat transaksi dari Supabase...</div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <nav id="app-mobile-nav" class="mobile-bottom-nav" aria-label="Navigasi Bawah"></nav>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    (async function () {
+      await SKMUI.syncSessionAndShell('dashboard');
+
+      document.getElementById('btn-inc-icon').innerHTML = SKMUI.icon('plusCircle');
+      document.getElementById('btn-exp-icon').innerHTML = SKMUI.icon('minusCircle');
+      document.getElementById('icon-total-in').innerHTML = SKMUI.icon('trendingUp');
+      document.getElementById('icon-total-out').innerHTML = SKMUI.icon('trendingDown');
+      document.getElementById('icon-wallet').innerHTML = SKMUI.icon('wallet');
+      document.getElementById('icon-arrow-all').innerHTML = SKMUI.icon('arrowForward', 'icon-sm');
+
+      const periodSelect = document.getElementById('dash-period');
+      let allTransactions = [];
+
+      function populatePeriods() {
+        const currentYm = SKMStore.getCurrentMonthISO();
+        const months = new Set([currentYm]);
+        allTransactions.forEach(function (tx) {
+          if (tx.date && tx.date.length >= 7) months.add(tx.date.slice(0, 7));
+        });
+        const sorted = Array.from(months).sort().reverse();
+        periodSelect.innerHTML =
+          '<option value="all">Semua Periode</option>' +
+          sorted.map(function (ym) {
+            const [y, m] = ym.split('-');
+            const label = (SKMStore.MONTHS_ID_FULL[Number(m) - 1] || m) + ' ' + y;
+            return '<option value="' + ym + '">' + label + '</option>';
+          }).join('');
+        periodSelect.value = 'all';
+      }
+
+      function renderBreakdown(containerId, items, barClass) {
+        const el = document.getElementById(containerId);
+        if (!items.length) {
+          el.innerHTML = '<p class="page-subtitle">Belum ada transaksi pada periode ini.</p>';
+          return;
+        }
+        el.innerHTML = items.map(function (item) {
+          return (
+            '<div class="bar-row">' +
+              '<div class="bar-row-head">' +
+                '<span>' + SKMUI.escapeHtml(item.category) + '</span>' +
+                '<span class="tabular-nums" style="font-weight:700">' +
+                  SKMStore.formatCurrency(item.amount) + ' (' + item.percent + '%)' +
+                '</span>' +
+              '</div>' +
+              '<div class="bar-track">' +
+                '<div class="bar-fill ' + barClass + '" style="width:' + item.percent + '%"></div>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function renderDashboard() {
+        const period = periodSelect.value;
+        let filtered;
+        let periodLabel = 'Semua Periode';
+
+        if (period === 'all') {
+          filtered = allTransactions;
+        } else {
+          const [year, month] = period.split('-');
+          filtered = SKMStore.filterTransactions(allTransactions, { year: year, month: month });
+          periodLabel = periodSelect.selectedOptions[0] ? periodSelect.selectedOptions[0].textContent : period;
+        }
+
+        const periodSummary = SKMStore.computeSummary(filtered);
+        const totalSummary = SKMStore.computeSummary(allTransactions);
+
+        document.getElementById('dashboard-subtitle').textContent =
+          'Ringkasan kas Masjid NUR AHDANIAH per ' + SKMStore.formatDateLong(SKMStore.getTodayISO());
+        document.getElementById('dash-total-in').textContent = SKMStore.formatCurrency(periodSummary.totalIncome);
+        document.getElementById('dash-total-out').textContent = SKMStore.formatCurrency(periodSummary.totalExpense);
+        document.getElementById('dash-period-label-in').textContent = periodLabel;
+        document.getElementById('dash-period-label-out').textContent = periodLabel;
+        document.getElementById('dash-balance').textContent = SKMStore.formatCurrency(totalSummary.balance);
+
+        renderBreakdown('dash-income-bars', SKMStore.computeCategoryBreakdown(filtered, 'income'), 'bar-fill--success');
+        renderBreakdown('dash-expense-bars', SKMStore.computeCategoryBreakdown(filtered, 'expense'), 'bar-fill--error');
+
+        const recent = filtered.slice(0, 6);
+        const tbody = document.getElementById('dash-table-body');
+        const mobileList = document.getElementById('dash-mobile-list');
+
+        if (!recent.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Belum ada transaksi di Supabase. Mulai dengan klik Catat Pemasukan.</td></tr>';
+          mobileList.innerHTML = '<div class="card empty-state">Belum ada transaksi di Supabase. Mulai dengan klik Pemasukan.</div>';
+          return;
+        }
+
+        tbody.innerHTML = recent.map(function (tx) {
+          const isInc = tx.type === 'income';
+          const badge = isInc
+            ? '<span class="badge badge--success">' + SKMUI.icon('arrowDown', 'icon-sm') + '<span>Masuk</span></span>'
+            : '<span class="badge badge--error">' + SKMUI.icon('arrowUp', 'icon-sm') + '<span>Keluar</span></span>';
+          const amountClass = isInc ? 'text-success' : 'text-error';
+          return (
+            '<tr>' +
+              '<td class="text-muted nowrap">' + SKMStore.formatDateShort(tx.date) + '</td>' +
+              '<td>' + SKMUI.escapeHtml(tx.category) + '</td>' +
+              '<td>' + SKMUI.escapeHtml(tx.note) + '</td>' +
+              '<td>' + badge + '</td>' +
+              '<td class="text-right tabular-nums nowrap ' + amountClass + '">' +
+                SKMStore.formatSignedCurrency(tx.amount, tx.type) +
+              '</td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        mobileList.innerHTML = recent.map(function (tx) {
+          const isInc = tx.type === 'income';
+          const amountClass = isInc ? 'text-success' : 'text-error';
+          return (
+            '<article class="tx-mobile-card">' +
+              '<div class="tx-mobile-top">' +
+                '<div style="min-width:0">' +
+                  '<p class="tx-mobile-title">' + SKMUI.escapeHtml(tx.category) + '</p>' +
+                  '<p class="tx-mobile-meta">' + SKMUI.escapeHtml(tx.note) + ' • ' + SKMStore.formatDateShort(tx.date) + '</p>' +
+                '</div>' +
+                '<p class="tabular-nums nowrap ' + amountClass + '" style="margin:0;font-size:14px">' +
+                  SKMStore.formatSignedCurrency(tx.amount, tx.type) +
+                '</p>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+      }
+
+      periodSelect.addEventListener('change', renderDashboard);
+
+      try {
+        allTransactions = await SKMStore.getTransactions();
+        populatePeriods();
+        renderDashboard();
+      } catch (err) {
+        SKMUI.showErrorBanner('dash-error', err.message);
+        document.getElementById('dashboard-subtitle').textContent = 'Gagal memuat data dari Supabase';
+        document.getElementById('dash-table-body').innerHTML =
+          '<tr><td colspan="5" class="empty-state">Data belum dapat dimuat dari Supabase.</td></tr>';
+        document.getElementById('dash-mobile-list').innerHTML =
+          '<div class="card empty-state">Data belum dapat dimuat dari Supabase.</div>';
+        document.getElementById('dash-income-bars').innerHTML = '';
+        document.getElementById('dash-expense-bars').innerHTML = '';
+      }
+    })();
+  </script>
+</body>
+</html>

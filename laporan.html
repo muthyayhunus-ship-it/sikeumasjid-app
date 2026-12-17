@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Laporan Keuangan — Sistem Keuangan Masjid</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600;700&family=PT+Sans:wght@400;700&family=Spline+Sans+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <header id="app-mobile-header" class="mobile-header"></header>
+
+    <main class="app-main">
+      <div class="container">
+        <!-- Print-Only Official Header -->
+        <div class="print-only" style="border-bottom:2px solid #00543B;padding-bottom:12px;margin-bottom:8px">
+          <h2 style="font-family:var(--font-display);margin:0;font-size:24px">MASJID NUR AHDANIAH</h2>
+          <p style="margin:2px 0 0;font-size:13px">Laporan Resmi Keuangan Masjid • Cempaka Putih, Jakarta Pusat</p>
+          <p style="margin:4px 0 0;font-size:13px" id="print-period-meta"></p>
+        </div>
+
+        <!-- Page Header -->
+        <header class="page-header no-print">
+          <div>
+            <h1 class="page-title">Laporan Keuangan</h1>
+            <p class="page-subtitle">Pantau rincian pemasukan, pengeluaran, dan saldo kas secara langsung dari database Supabase.</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" id="btn-export-csv" class="btn btn--secondary">
+              <span id="icon-csv"></span>
+              <span>Ekspor CSV</span>
+            </button>
+            <button type="button" id="btn-print-pdf" class="btn btn--primary">
+              <span id="icon-pdf"></span>
+              <span>Cetak / Simpan PDF</span>
+            </button>
+          </div>
+        </header>
+
+        <div id="rep-error-banner" class="banner banner--error no-print" role="alert" hidden></div>
+
+        <!-- Summary Cards -->
+        <section class="metrics-grid" aria-label="Ringkasan Laporan">
+          <article class="card metric-card">
+            <p class="metric-label">Total Pemasukan</p>
+            <p class="metric-value metric-value--success tabular-nums" id="rep-in">Rp 0</p>
+          </article>
+          <article class="card metric-card">
+            <p class="metric-label">Total Pengeluaran</p>
+            <p class="metric-value metric-value--error tabular-nums" id="rep-out">Rp 0</p>
+          </article>
+          <article class="card card--primary metric-card">
+            <p class="metric-label">Selisih / Arus Kas Periode</p>
+            <p class="metric-value metric-value--primary tabular-nums" id="rep-net">Rp 0</p>
+          </article>
+        </section>
+
+        <!-- Filter Bar -->
+        <section class="card no-print" style="padding:16px">
+          <div class="filter-grid filter-grid--5">
+            <label class="field">
+              <span class="field-label">Cari Keterangan</span>
+              <div class="input-wrap">
+                <span class="input-prefix" id="icon-search"></span>
+                <input id="filter-search" type="search" placeholder="Cari infak, listrik..." class="input input--compact input--has-prefix">
+              </div>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Filter Bulan</span>
+              <select id="filter-month" class="select select--compact">
+                <option value="all">Semua Bulan</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Filter Tahun</span>
+              <select id="filter-year" class="select select--compact">
+                <option value="all">Semua Tahun</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Filter Jenis Dana</span>
+              <select id="filter-category" class="select select--compact">
+                <option value="all">Semua Jenis Dana</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Jenis Transaksi</span>
+              <select id="filter-type" class="select select--compact">
+                <option value="all">Semua Jenis</option>
+                <option value="income">Pemasukan</option>
+                <option value="expense">Pengeluaran</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <!-- Transactions Table (Desktop) -->
+        <section class="table-card desktop-only-table">
+          <div class="table-scroll">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th scope="col">Tanggal</th>
+                  <th scope="col">Jenis Dana</th>
+                  <th scope="col">Keterangan</th>
+                  <th scope="col">Penanda</th>
+                  <th scope="col" class="text-right">Nominal</th>
+                  <th scope="col" class="text-right no-print" id="th-actions">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="report-rows">
+                <tr><td colspan="6" class="empty-state">Memuat laporan dari Supabase...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Transactions List (Mobile) -->
+        <section class="mobile-card-list" id="report-mobile-rows">
+          <div class="card empty-state">Memuat laporan dari Supabase...</div>
+        </section>
+
+        <!-- Footer Info -->
+        <div class="section-header no-print" style="padding-top:4px">
+          <p class="page-subtitle" id="report-count-text" style="margin:0"></p>
+          <button type="button" id="btn-refresh-report" class="btn btn--ghost btn--sm">Muat Ulang Data</button>
+        </div>
+
+        <!-- Print-Only Signature Block -->
+        <div class="print-only print-signatures">
+          <div>
+            <p style="margin:0 0 60px;font-size:13px">Mengetahui,<br><strong>Ketua Takmir Masjid</strong></p>
+            <p style="margin:0;font-size:13px;border-top:1px solid #444;display:inline-block;padding-top:4px;min-width:180px">Ketua Takmir</p>
+          </div>
+          <div>
+            <p style="margin:0 0 60px;font-size:13px">Jakarta, <span id="print-date-today"></span><br><strong>Bendahara Masjid</strong></p>
+            <p style="margin:0;font-size:13px;border-top:1px solid #444;display:inline-block;padding-top:4px;min-width:180px" id="print-signer-name">Bendahara</p>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <nav id="app-mobile-nav" class="mobile-bottom-nav" aria-label="Navigasi Bawah"></nav>
+  </div>
+
+  <!-- Edit Transaction Modal -->
+  <div id="edit-tx-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="edit-tx-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 class="modal-title" id="edit-tx-title">Ubah Transaksi</h2>
+        <button type="button" id="close-edit-modal" class="btn--icon" aria-label="Tutup"></button>
+      </div>
+      <form id="edit-tx-form" class="form-stack">
+        <input type="hidden" id="edit-tx-id">
+        <input type="hidden" id="edit-tx-orig-type">
+        <label class="field">
+          <span class="field-label">Tanggal</span>
+          <input id="edit-tx-date" type="date" class="input" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Jenis</span>
+          <select id="edit-tx-type" class="select">
+            <option value="income">Pemasukan</option>
+            <option value="expense">Pengeluaran</option>
+          </select>
+        </label>
+        <label class="field">
+          <span class="field-label">Kategori / Jenis Dana</span>
+          <select id="edit-tx-category" class="select"></select>
+        </label>
+        <label class="field">
+          <span class="field-label">Nominal (Rp)</span>
+          <input id="edit-tx-amount" type="number" min="1000" step="500" class="input tabular-nums" required>
+        </label>
+        <label class="field">
+          <span class="field-label">Pihak Terkait (Opsional)</span>
+          <input id="edit-tx-party" type="text" class="input">
+        </label>
+        <label class="field">
+          <span class="field-label">Keterangan</span>
+          <textarea id="edit-tx-note" rows="3" class="textarea" required></textarea>
+        </label>
+        <div class="form-actions">
+          <button type="button" id="cancel-edit-modal" class="btn btn--secondary">Batal</button>
+          <button type="submit" id="save-edit-btn" class="btn btn--primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Confirm Modal -->
+  <div id="delete-tx-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="delete-tx-title">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h2 class="modal-title" id="delete-tx-title">Hapus Transaksi?</h2>
+        <button type="button" id="close-delete-modal" class="btn--icon" aria-label="Tutup"></button>
+      </div>
+      <p class="page-subtitle" id="delete-tx-desc" style="margin:0"></p>
+      <div class="form-actions">
+        <button type="button" id="cancel-delete-modal" class="btn btn--secondary">Batal</button>
+        <button type="button" id="confirm-delete-btn" class="btn btn--danger">Hapus Transaksi</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    (async function () {
+      await SKMUI.syncSessionAndShell('laporan');
+
+      document.getElementById('icon-csv').innerHTML = SKMUI.icon('download');
+      document.getElementById('icon-pdf').innerHTML = SKMUI.icon('pdf');
+      document.getElementById('icon-search').innerHTML = SKMUI.icon('search', 'icon-sm');
+      document.getElementById('close-edit-modal').innerHTML = SKMUI.icon('close');
+      document.getElementById('close-delete-modal').innerHTML = SKMUI.icon('close');
+      document.getElementById('print-date-today').textContent = SKMStore.formatDateLong(SKMStore.getTodayISO());
+      document.getElementById('print-signer-name').textContent = SKMStore.getActiveUserOrDefault().name;
+
+      const canEdit = SKMUI.hasFullAccess();
+      if (!canEdit) {
+        document.getElementById('th-actions').hidden = true;
+      }
+
+      const monthSelect = document.getElementById('filter-month');
+      const yearSelect = document.getElementById('filter-year');
+      const catSelect = document.getElementById('filter-category');
+      const typeSelect = document.getElementById('filter-type');
+      const searchInput = document.getElementById('filter-search');
+
+      SKMStore.MONTHS_ID_FULL.forEach(function (name, idx) {
+        const opt = document.createElement('option');
+        opt.value = String(idx + 1).padStart(2, '0');
+        opt.textContent = name;
+        monthSelect.appendChild(opt);
+      });
+      monthSelect.value = 'all';
+
+      SKMStore.ALL_CATEGORIES.forEach(function (cat) {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        catSelect.appendChild(opt);
+
+        const editOpt = document.createElement('option');
+        editOpt.value = cat;
+        editOpt.textContent = cat;
+        document.getElementById('edit-tx-category').appendChild(editOpt);
+      });
+
+      let allTransactions = [];
+      let currentFiltered = [];
+      let pendingDeleteTx = null;
+
+      function syncYearOptions() {
+        const selectedBefore = yearSelect.value;
+        yearSelect.innerHTML = '<option value="all">Semua Tahun</option>';
+        SKMStore.getAvailableYears(allTransactions).forEach(function (yr) {
+          const opt = document.createElement('option');
+          opt.value = yr;
+          opt.textContent = yr;
+          yearSelect.appendChild(opt);
+        });
+        yearSelect.value = selectedBefore || 'all';
+      }
+
+      async function loadFromSupabase() {
+        document.getElementById('rep-error-banner').hidden = true;
+        try {
+          allTransactions = await SKMStore.getTransactions();
+          syncYearOptions();
+          renderReport();
+        } catch (err) {
+          SKMUI.showErrorBanner('rep-error-banner', err.message);
+          document.getElementById('report-rows').innerHTML =
+            '<tr><td colspan="6" class="empty-state">Data belum dapat dimuat dari Supabase.</td></tr>';
+          document.getElementById('report-mobile-rows').innerHTML =
+            '<div class="card empty-state">Data belum dapat dimuat dari Supabase.</div>';
+        }
+      }
+
+      function renderReport() {
+        currentFiltered = SKMStore.filterTransactions(allTransactions, {
+          month: monthSelect.value,
+          year: yearSelect.value,
+          category: catSelect.value,
+          type: typeSelect.value,
+          search: searchInput.value,
+        });
+
+        const summary = SKMStore.computeSummary(currentFiltered);
+        document.getElementById('rep-in').textContent = SKMStore.formatCurrency(summary.totalIncome);
+        document.getElementById('rep-out').textContent = SKMStore.formatCurrency(summary.totalExpense);
+        document.getElementById('rep-net').textContent = SKMStore.formatCurrency(summary.balance);
+
+        const mText = monthSelect.selectedOptions[0].textContent;
+        const yText = yearSelect.selectedOptions[0].textContent;
+        document.getElementById('print-period-meta').textContent = 'Periode: ' + mText + ' • ' + yText;
+        document.getElementById('report-count-text').textContent =
+          'Menampilkan ' + currentFiltered.length + ' transaksi dari Supabase';
+
+        const tbody = document.getElementById('report-rows');
+        const mobileRows = document.getElementById('report-mobile-rows');
+
+        if (!currentFiltered.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="empty-state">Tidak ada transaksi yang cocok dengan filter.</td></tr>';
+          mobileRows.innerHTML = '<div class="card empty-state">Tidak ada transaksi yang cocok dengan filter.</div>';
+          return;
+        }
+
+        tbody.innerHTML = currentFiltered.map(function (tx) {
+          const isInc = tx.type === 'income';
+          const badge = isInc
+            ? '<span class="badge badge--success">' + SKMUI.icon('arrowDown', 'icon-sm') + '<span>Masuk</span></span>'
+            : '<span class="badge badge--error">' + SKMUI.icon('arrowUp', 'icon-sm') + '<span>Keluar</span></span>';
+          const amountClass = isInc ? 'text-success' : 'text-error';
+          const partyInfo = tx.party
+            ? '<div class="field-hint">' + SKMUI.escapeHtml(tx.party) + '</div>'
+            : '';
+
+          const actionCell = canEdit
+            ? '<td class="text-right nowrap no-print">' +
+                '<div style="display:inline-flex;gap:6px">' +
+                  '<button type="button" class="btn--icon btn-edit-tx" data-id="' + tx.id + '" data-type="' + tx.type + '" aria-label="Ubah transaksi">' +
+                    SKMUI.icon('edit', 'icon-sm') +
+                  '</button>' +
+                  '<button type="button" class="btn--icon btn--icon-danger btn-del-tx" data-id="' + tx.id + '" data-type="' + tx.type + '" aria-label="Hapus transaksi">' +
+                    SKMUI.icon('trash', 'icon-sm') +
+                  '</button>' +
+                '</div>' +
+              '</td>'
+            : '';
+
+          return (
+            '<tr>' +
+              '<td class="text-muted nowrap">' + SKMStore.formatDateShort(tx.date) + '</td>' +
+              '<td>' + SKMUI.escapeHtml(tx.category) + '</td>' +
+              '<td><div>' + SKMUI.escapeHtml(tx.note) + '</div>' + partyInfo + '</td>' +
+              '<td>' + badge + '</td>' +
+              '<td class="text-right tabular-nums nowrap ' + amountClass + '">' +
+                SKMStore.formatSignedCurrency(tx.amount, tx.type) +
+              '</td>' +
+              actionCell +
+            '</tr>'
+          );
+        }).join('');
+
+        mobileRows.innerHTML = currentFiltered.map(function (tx) {
+          const isInc = tx.type === 'income';
+          const amountClass = isInc ? 'text-success' : 'text-error';
+          const badge = isInc
+            ? '<span class="badge badge--success">Masuk</span>'
+            : '<span class="badge badge--error">Keluar</span>';
+          const mobileActions = canEdit
+            ? '<div style="display:flex;gap:6px">' +
+                '<button type="button" class="btn--icon btn-edit-tx" data-id="' + tx.id + '" data-type="' + tx.type + '" aria-label="Ubah transaksi">' +
+                  SKMUI.icon('edit', 'icon-sm') +
+                '</button>' +
+                '<button type="button" class="btn--icon btn--icon-danger btn-del-tx" data-id="' + tx.id + '" data-type="' + tx.type + '" aria-label="Hapus transaksi">' +
+                  SKMUI.icon('trash', 'icon-sm') +
+                '</button>' +
+              '</div>'
+            : '';
+          return (
+            '<article class="tx-mobile-card">' +
+              '<div class="tx-mobile-top">' +
+                '<div>' +
+                  '<p class="tx-mobile-title">' + SKMUI.escapeHtml(tx.category) + '</p>' +
+                  '<p class="tx-mobile-meta">' + SKMUI.escapeHtml(tx.note) + ' • ' + SKMStore.formatDateShort(tx.date) + '</p>' +
+                '</div>' +
+                '<p class="tabular-nums nowrap ' + amountClass + '" style="margin:0;font-size:14px">' +
+                  SKMStore.formatSignedCurrency(tx.amount, tx.type) +
+                '</p>' +
+              '</div>' +
+              '<div class="tx-mobile-actions">' + badge + mobileActions + '</div>' +
+            '</article>'
+          );
+        }).join('');
+
+        document.querySelectorAll('.btn-edit-tx').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            openEditModal(btn.dataset.id, btn.dataset.type);
+          });
+        });
+        document.querySelectorAll('.btn-del-tx').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            openDeleteModal(btn.dataset.id, btn.dataset.type);
+          });
+        });
+      }
+
+      function openEditModal(id, type) {
+        const tx = allTransactions.find(function (t) { return t.id === id && t.type === type; });
+        if (!tx) return;
+        document.getElementById('edit-tx-id').value = tx.id;
+        document.getElementById('edit-tx-orig-type').value = tx.type;
+        document.getElementById('edit-tx-date').value = tx.date;
+        document.getElementById('edit-tx-type').value = tx.type;
+        document.getElementById('edit-tx-category').value = tx.category;
+        document.getElementById('edit-tx-amount').value = tx.amount;
+        document.getElementById('edit-tx-party').value = tx.party || '';
+        document.getElementById('edit-tx-note').value = tx.note;
+        document.getElementById('edit-tx-modal').hidden = false;
+      }
+
+      function closeEditModal() {
+        document.getElementById('edit-tx-modal').hidden = true;
+      }
+
+      function openDeleteModal(id, type) {
+        const tx = allTransactions.find(function (t) { return t.id === id && t.type === type; });
+        if (!tx) return;
+        pendingDeleteTx = tx;
+        document.getElementById('delete-tx-desc').textContent =
+          'Anda akan menghapus transaksi "' + tx.note + '" sebesar ' +
+          SKMStore.formatCurrency(tx.amount) + ' dari Supabase. Tindakan ini tidak dapat dibatalkan.';
+        document.getElementById('delete-tx-modal').hidden = false;
+      }
+
+      function closeDeleteModal() {
+        pendingDeleteTx = null;
+        document.getElementById('delete-tx-modal').hidden = true;
+      }
+
+      document.getElementById('close-edit-modal').addEventListener('click', closeEditModal);
+      document.getElementById('cancel-edit-modal').addEventListener('click', closeEditModal);
+      document.getElementById('close-delete-modal').addEventListener('click', closeDeleteModal);
+      document.getElementById('cancel-delete-modal').addEventListener('click', closeDeleteModal);
+
+      document.getElementById('edit-tx-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        const saveBtn = document.getElementById('save-edit-btn');
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Menyimpan...';
+        try {
+          const id = document.getElementById('edit-tx-id').value;
+          const origType = document.getElementById('edit-tx-orig-type').value;
+          const res = await SKMStore.updateTransaction(id, origType, {
+            date: document.getElementById('edit-tx-date').value,
+            type: document.getElementById('edit-tx-type').value,
+            category: document.getElementById('edit-tx-category').value,
+            amount: document.getElementById('edit-tx-amount').value,
+            party: document.getElementById('edit-tx-party').value,
+            note: document.getElementById('edit-tx-note').value,
+          });
+          if (!res.ok) {
+            SKMUI.showToast(res.message);
+            return;
+          }
+          closeEditModal();
+          await loadFromSupabase();
+          SKMUI.showToast('Transaksi diperbarui di Supabase');
+        } catch (err) {
+          SKMUI.showToast(err.message);
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.textContent = 'Simpan Perubahan';
+        }
+      });
+
+      document.getElementById('confirm-delete-btn').addEventListener('click', async function () {
+        if (!pendingDeleteTx) return;
+        const delBtn = document.getElementById('confirm-delete-btn');
+        delBtn.disabled = true;
+        delBtn.textContent = 'Menghapus...';
+        try {
+          await SKMStore.deleteTransaction(pendingDeleteTx.id, pendingDeleteTx.type);
+          closeDeleteModal();
+          await loadFromSupabase();
+          SKMUI.showToast('Transaksi dihapus dari Supabase');
+        } catch (err) {
+          SKMUI.showToast(err.message);
+        } finally {
+          delBtn.disabled = false;
+          delBtn.textContent = 'Hapus Transaksi';
+        }
+      });
+
+      [monthSelect, yearSelect, catSelect, typeSelect].forEach(function (sel) {
+        sel.addEventListener('change', renderReport);
+      });
+      searchInput.addEventListener('input', renderReport);
+
+      document.getElementById('btn-export-csv').addEventListener('click', function () {
+        if (!currentFiltered.length) {
+          SKMUI.showToast('Tidak ada data untuk diekspor');
+          return;
+        }
+        SKMStore.exportCSV(currentFiltered);
+        SKMUI.showToast('File CSV berhasil diunduh');
+      });
+
+      document.getElementById('btn-print-pdf').addEventListener('click', function () {
+        window.print();
+      });
+
+      document.getElementById('btn-refresh-report').addEventListener('click', async function () {
+        await loadFromSupabase();
+        SKMUI.showToast('Data diperbarui dari Supabase');
+      });
+
+      await loadFromSupabase();
+    })();
+  </script>
+</body>
+</html>

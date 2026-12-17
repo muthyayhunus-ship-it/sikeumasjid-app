@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Catat Pengeluaran — Sistem Keuangan Masjid</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600;700&family=PT+Sans:wght@400;700&family=Spline+Sans+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside id="app-sidebar" class="sidebar"></aside>
+    <header id="app-mobile-header" class="mobile-header"></header>
+
+    <main class="app-main">
+      <div class="container container--narrow">
+        <header>
+          <h1 class="page-title">Catat Pengeluaran</h1>
+          <p class="page-subtitle">Catat pengeluaran kas masjid langsung ke database Supabase agar dapat dipantau dari perangkat mana saja.</p>
+        </header>
+
+        <!-- Supabase Connection Error Banner -->
+        <div id="exp-conn-banner" class="banner banner--error" role="alert" hidden></div>
+
+        <!-- Access Guard Banner for Readonly Takmir -->
+        <div id="readonly-banner" class="banner banner--warning" role="alert" hidden>
+          <div class="banner-body">
+            <span id="readonly-icon"></span>
+            <div>
+              <p class="banner-title">Akses Lihat Saja (Takmir)</p>
+              <p class="banner-text">Akun Anda saat ini berstatus Lihat Saja. Ubah hak akses di menu Pengelola Pengguna atau masuk sebagai Bendahara untuk menyimpan transaksi.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Error Banner -->
+        <div id="error-banner" class="banner banner--error" role="alert" hidden>
+          <div class="banner-body">
+            <span id="error-banner-icon"></span>
+            <div>
+              <p class="banner-title">Pengeluaran tidak dapat disimpan</p>
+              <p class="banner-text" id="error-banner-detail"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Confirmation Banner -->
+        <div id="save-banner" class="banner banner--success" role="status" hidden>
+          <div class="banner-body">
+            <span id="save-banner-icon"></span>
+            <div>
+              <p class="banner-title">Pengeluaran berhasil disimpan!</p>
+              <p class="banner-text" id="save-banner-detail">Saldo kas Masjid NUR AHDANIAH otomatis diperbarui.</p>
+            </div>
+          </div>
+          <a href="dashboard.html" class="btn btn--secondary btn--sm">Lihat Dashboard</a>
+        </div>
+
+        <!-- Form Card -->
+        <section class="card card--spacious">
+          <form id="expense-form" class="form-stack">
+            <label class="field">
+              <span class="field-label">Tanggal Transaksi</span>
+              <input id="exp-date" type="date" class="input" required>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Kategori Pengeluaran</span>
+              <select id="exp-category" class="select" required>
+                <option value="Operasional Masjid">Operasional Masjid (Listrik, Air, Kebersihan)</option>
+                <option value="Pembangunan Masjid">Pembangunan Masjid</option>
+                <option value="Sedekah">Sedekah &amp; Santunan</option>
+                <option value="Hari Besar Islam">Hari Besar Islam (Maulid &amp; Isra Mikraj)</option>
+                <option value="Ramadan">Ramadan</option>
+                <option value="Kotak Infak">Kotak Infak</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Jumlah Uang (Rp)</span>
+              <div class="input-wrap">
+                <span class="input-prefix">Rp</span>
+                <input
+                  id="exp-amount"
+                  type="number"
+                  min="1000"
+                  step="500"
+                  placeholder="750000"
+                  class="input input--has-prefix tabular-nums"
+                  required
+                >
+              </div>
+              <div class="preset-row" aria-label="Pilih nominal cepat">
+                <button type="button" class="preset-chip" data-amt="100000">+ Rp 100 rb</button>
+                <button type="button" class="preset-chip" data-amt="250000">+ Rp 250 rb</button>
+                <button type="button" class="preset-chip" data-amt="500000">+ Rp 500 rb</button>
+                <button type="button" class="preset-chip" data-amt="1000000">+ Rp 1 jt</button>
+              </div>
+              <span class="field-hint" id="exp-balance-hint">Memuat saldo kas tersedia...</span>
+            </label>
+
+            <label class="field">
+              <span class="field-label">Penerima / Vendor (Opsional)</span>
+              <input
+                id="exp-party"
+                type="text"
+                placeholder="Contoh: PLN / Toko Bangunan / Panitia"
+                class="input"
+              >
+            </label>
+
+            <label class="field">
+              <span class="field-label">Keterangan</span>
+              <textarea
+                id="exp-note"
+                rows="3"
+                placeholder="Contoh: Pembelian lampu LED untuk ruang utama shalat"
+                class="textarea"
+                required
+              ></textarea>
+            </label>
+
+            <div class="form-actions">
+              <a href="dashboard.html" class="btn btn--secondary">Batal</a>
+              <button type="submit" id="exp-submit-btn" class="btn btn--primary">
+                <span id="exp-save-icon"></span>
+                <span id="exp-submit-label">Simpan Pengeluaran</span>
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Recent Expense Entries -->
+        <section class="form-stack" style="gap:10px">
+          <div class="section-header">
+            <h2 class="section-title">Pengeluaran Terakhir Dicatat</h2>
+            <a href="laporan.html" class="btn btn--ghost btn--sm" style="color:var(--primary)">Lihat Semua</a>
+          </div>
+          <div id="recent-expense-list" class="form-stack" style="gap:10px">
+            <div class="card empty-state">Memuat data pengeluaran...</div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <nav id="app-mobile-nav" class="mobile-bottom-nav" aria-label="Navigasi Bawah"></nav>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    (async function () {
+      await SKMUI.syncSessionAndShell('pengeluaran');
+
+      document.getElementById('readonly-icon').innerHTML = SKMUI.icon('alertCircle');
+      document.getElementById('error-banner-icon').innerHTML = SKMUI.icon('alertCircle');
+      document.getElementById('save-banner-icon').innerHTML = SKMUI.icon('checkCircle');
+      document.getElementById('exp-save-icon').innerHTML = SKMUI.icon('save');
+
+      const dateInput = document.getElementById('exp-date');
+      dateInput.value = SKMStore.getTodayISO();
+
+      const amountInput = document.getElementById('exp-amount');
+      const submitBtn = document.getElementById('exp-submit-btn');
+      const submitLabel = document.getElementById('exp-submit-label');
+
+      if (!SKMUI.hasFullAccess()) {
+        document.getElementById('readonly-banner').hidden = false;
+        submitBtn.disabled = true;
+      }
+
+      document.querySelectorAll('.preset-chip').forEach(function (chip) {
+        chip.addEventListener('click', function () {
+          const add = Number(chip.dataset.amt || 0);
+          const current = Number(amountInput.value || 0);
+          amountInput.value = current + add;
+        });
+      });
+
+      let latestBalance = 0;
+
+      async function refreshMetaAndList() {
+        document.getElementById('exp-conn-banner').hidden = true;
+        try {
+          const all = await SKMStore.getTransactions();
+          const summary = SKMStore.computeSummary(all);
+          latestBalance = summary.balance;
+          document.getElementById('exp-balance-hint').textContent =
+            'Saldo kas tersedia saat ini: ' + SKMStore.formatCurrency(summary.balance);
+
+          const recent = SKMStore.filterTransactions(all, { type: 'expense' }).slice(0, 4);
+          const container = document.getElementById('recent-expense-list');
+          if (!recent.length) {
+            container.innerHTML = '<div class="card empty-state">Belum ada pengeluaran tercatat di Supabase.</div>';
+            return;
+          }
+          container.innerHTML = recent.map(function (tx) {
+            return (
+              '<article class="tx-mobile-card">' +
+                '<div class="tx-mobile-top">' +
+                  '<div>' +
+                    '<p class="tx-mobile-title">' + SKMUI.escapeHtml(tx.category) + '</p>' +
+                    '<p class="tx-mobile-meta">' + SKMUI.escapeHtml(tx.note) + ' • ' + SKMStore.formatDateShort(tx.date) + '</p>' +
+                  '</div>' +
+                  '<p class="tabular-nums nowrap text-error" style="margin:0;font-size:15px">' +
+                    SKMStore.formatSignedCurrency(tx.amount, 'expense') +
+                  '</p>' +
+                '</div>' +
+              '</article>'
+            );
+          }).join('');
+        } catch (err) {
+          SKMUI.showErrorBanner('exp-conn-banner', err.message);
+          document.getElementById('exp-balance-hint').textContent = 'Gagal memuat saldo kas.';
+          document.getElementById('recent-expense-list').innerHTML =
+            '<div class="card empty-state">Data belum dapat dimuat dari Supabase.</div>';
+        }
+      }
+
+      document.getElementById('expense-form').addEventListener('submit', async function (e) {
+        e.preventDefault();
+        if (!SKMUI.hasFullAccess()) return;
+
+        const errBox = document.getElementById('error-banner');
+        const okBox = document.getElementById('save-banner');
+        errBox.hidden = true;
+        okBox.hidden = true;
+        submitBtn.disabled = true;
+        submitLabel.textContent = 'Menyimpan...';
+
+        try {
+          const allBefore = await SKMStore.getTransactions();
+          const currentSummary = SKMStore.computeSummary(allBefore);
+          const amt = Number(amountInput.value || 0);
+
+          if (amt > currentSummary.balance) {
+            document.getElementById('error-banner-detail').textContent =
+              'Nominal pengeluaran (' + SKMStore.formatCurrency(amt) + ') melebihi saldo kas tersedia saat ini (' +
+              SKMStore.formatCurrency(currentSummary.balance) + ').';
+            errBox.hidden = false;
+            return;
+          }
+
+          const res = await SKMStore.addTransaction({
+            date: dateInput.value,
+            type: 'expense',
+            category: document.getElementById('exp-category').value,
+            amount: amt,
+            party: document.getElementById('exp-party').value,
+            note: document.getElementById('exp-note').value,
+          });
+
+          if (!res.ok) {
+            document.getElementById('error-banner-detail').textContent = res.message;
+            errBox.hidden = false;
+            return;
+          }
+
+          document.getElementById('save-banner-detail').textContent =
+            'Pengeluaran sebesar ' + SKMStore.formatCurrency(res.transaction.amount) +
+            ' tersimpan di Supabase. Saldo kas Masjid NUR AHDANIAH menjadi ' +
+            SKMStore.formatCurrency(res.summary.balance) + '.';
+          okBox.hidden = false;
+
+          amountInput.value = '';
+          document.getElementById('exp-party').value = '';
+          document.getElementById('exp-note').value = '';
+          await refreshMetaAndList();
+          SKMUI.showToast('Pengeluaran tersimpan ke Supabase');
+        } catch (err) {
+          document.getElementById('error-banner-detail').textContent = err.message;
+          errBox.hidden = false;
+        } finally {
+          if (SKMUI.hasFullAccess()) submitBtn.disabled = false;
+          submitLabel.textContent = 'Simpan Pengeluaran';
+        }
+      });
+
+      await refreshMetaAndList();
+    })();
+  </script>
+</body>
+</html>

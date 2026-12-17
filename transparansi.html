@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transparansi Keuangan Masjid — Masjid NUR AHDANIAH</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600;700&family=PT+Sans:wght@400;700&family=Spline+Sans+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell" style="flex-direction:column">
+    <!-- Public Header (No admin sidebar, no sensitive user info) -->
+    <header class="public-header">
+      <div class="public-header-inner">
+        <div class="brand-row">
+          <div class="brand-mark" id="public-logo"></div>
+          <div>
+            <p class="brand-title">Masjid NUR AHDANIAH</p>
+            <p class="brand-subtitle">Cempaka Putih, Jakarta Pusat</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <span class="badge badge--accent">
+            <span id="icon-verified"></span>
+            <span>Halaman Publik Jamaah</span>
+          </span>
+          <a href="index.html" class="btn btn--secondary btn--sm">
+            <span id="icon-login"></span>
+            <span>Masuk Pengurus</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="app-main" style="padding-bottom:40px">
+      <div class="container">
+        <header class="page-header">
+          <div>
+            <h1 class="page-title">Transparansi Keuangan Masjid</h1>
+            <p class="page-subtitle">Laporan terbuka penerimaan dan penyaluran dana umat Masjid NUR AHDANIAH secara real-time dari Supabase.</p>
+          </div>
+
+          <div class="header-actions">
+            <select id="pub-month" class="select select--compact" aria-label="Pilih Bulan" style="width:auto;min-width:140px">
+              <option value="all">Semua Bulan</option>
+            </select>
+            <select id="pub-year" class="select select--compact" aria-label="Pilih Tahun" style="width:auto;min-width:100px">
+              <option value="all">Semua Tahun</option>
+            </select>
+          </div>
+        </header>
+
+        <div id="pub-error-banner" class="banner banner--error" role="alert" hidden></div>
+
+        <!-- 3 Public Metric Cards -->
+        <section class="metrics-grid" aria-label="Ringkasan Keuangan Publik">
+          <article class="card metric-card">
+            <p class="metric-label">Total Pemasukan</p>
+            <div>
+              <p class="metric-value metric-value--success tabular-nums" id="pub-in">Rp 0</p>
+              <p class="metric-caption" id="pub-period-caption-in">Semua Periode</p>
+            </div>
+          </article>
+          <article class="card metric-card">
+            <p class="metric-label">Total Pengeluaran</p>
+            <div>
+              <p class="metric-value metric-value--error tabular-nums" id="pub-out">Rp 0</p>
+              <p class="metric-caption" id="pub-period-caption-out">Semua Periode</p>
+            </div>
+          </article>
+          <article class="card card--primary metric-card">
+            <p class="metric-label">Saldo Kas Saat Ini</p>
+            <div>
+              <p class="metric-value metric-value--primary tabular-nums" id="pub-balance">Rp 0</p>
+              <p class="metric-caption">Dana bersih siap disalurkan</p>
+            </div>
+          </article>
+        </section>
+
+        <!-- Breakdown -->
+        <section class="breakdown-grid" aria-label="Distribusi Dana">
+          <article class="card">
+            <h2 class="section-title">Penerimaan Per Kategori</h2>
+            <div class="bar-list" id="pub-income-bars">
+              <p class="page-subtitle">Memuat data...</p>
+            </div>
+          </article>
+          <article class="card">
+            <h2 class="section-title">Penyaluran Per Kategori</h2>
+            <div class="bar-list" id="pub-expense-bars">
+              <p class="page-subtitle">Memuat data...</p>
+            </div>
+          </article>
+        </section>
+
+        <!-- Public Summary Table -->
+        <section class="form-stack" style="gap:12px">
+          <div class="section-header">
+            <h2 class="section-title">Ringkasan Transaksi</h2>
+            <select id="pub-category" class="select select--compact" aria-label="Filter Kategori" style="width:auto;min-width:180px">
+              <option value="all">Semua Kategori</option>
+            </select>
+          </div>
+
+          <div class="table-card desktop-only-table">
+            <div class="table-scroll">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th scope="col">Tanggal</th>
+                    <th scope="col">Kategori</th>
+                    <th scope="col">Keterangan</th>
+                    <th scope="col" class="text-right">Nominal</th>
+                  </tr>
+                </thead>
+                <tbody id="pub-rows">
+                  <tr><td colspan="4" class="empty-state">Memuat data dari Supabase...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="mobile-card-list" id="pub-mobile-rows">
+            <div class="card empty-state">Memuat data dari Supabase...</div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="js/store.js"></script>
+  <script src="js/ui.js"></script>
+  <script>
+    (async function () {
+      document.getElementById('public-logo').innerHTML = SKMUI.mosqueLogoSvg(26);
+      document.getElementById('icon-verified').innerHTML = SKMUI.icon('verified', 'icon-sm');
+      document.getElementById('icon-login').innerHTML = SKMUI.icon('login', 'icon-sm');
+
+      const monthSelect = document.getElementById('pub-month');
+      const yearSelect = document.getElementById('pub-year');
+      const catSelect = document.getElementById('pub-category');
+
+      SKMStore.MONTHS_ID_FULL.forEach(function (name, idx) {
+        const opt = document.createElement('option');
+        opt.value = String(idx + 1).padStart(2, '0');
+        opt.textContent = name;
+        monthSelect.appendChild(opt);
+      });
+      monthSelect.value = 'all';
+
+      SKMStore.ALL_CATEGORIES.forEach(function (cat) {
+        const opt = document.createElement('option');
+        opt.value = cat;
+        opt.textContent = cat;
+        catSelect.appendChild(opt);
+      });
+
+      let allTransactions = [];
+
+      function syncYears() {
+        const prev = yearSelect.value;
+        yearSelect.innerHTML = '<option value="all">Semua Tahun</option>';
+        SKMStore.getAvailableYears(allTransactions).forEach(function (yr) {
+          const opt = document.createElement('option');
+          opt.value = yr;
+          opt.textContent = yr;
+          yearSelect.appendChild(opt);
+        });
+        yearSelect.value = prev || 'all';
+      }
+
+      function renderBars(containerId, items, barClass) {
+        const el = document.getElementById(containerId);
+        if (!items.length) {
+          el.innerHTML = '<p class="page-subtitle">Belum ada data pada periode ini.</p>';
+          return;
+        }
+        el.innerHTML = items.map(function (item) {
+          return (
+            '<div class="bar-row">' +
+              '<div class="bar-row-head">' +
+                '<span>' + SKMUI.escapeHtml(item.category) + '</span>' +
+                '<span class="tabular-nums" style="font-weight:700">' +
+                  SKMStore.formatCurrency(item.amount) + ' (' + item.percent + '%)' +
+                '</span>' +
+              '</div>' +
+              '<div class="bar-track">' +
+                '<div class="bar-fill ' + barClass + '" style="width:' + item.percent + '%"></div>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function renderPublic() {
+        const periodOnly = SKMStore.filterTransactions(allTransactions, {
+          month: monthSelect.value,
+          year: yearSelect.value,
+        });
+        const filtered = SKMStore.filterTransactions(allTransactions, {
+          month: monthSelect.value,
+          year: yearSelect.value,
+          category: catSelect.value,
+        });
+
+        const periodSummary = SKMStore.computeSummary(periodOnly);
+        const allSummary = SKMStore.computeSummary(allTransactions);
+        const periodLabel = monthSelect.selectedOptions[0].textContent + ' • ' + yearSelect.selectedOptions[0].textContent;
+
+        document.getElementById('pub-in').textContent = SKMStore.formatCurrency(periodSummary.totalIncome);
+        document.getElementById('pub-out').textContent = SKMStore.formatCurrency(periodSummary.totalExpense);
+        document.getElementById('pub-period-caption-in').textContent = periodLabel;
+        document.getElementById('pub-period-caption-out').textContent = periodLabel;
+        document.getElementById('pub-balance').textContent = SKMStore.formatCurrency(allSummary.balance);
+
+        renderBars('pub-income-bars', SKMStore.computeCategoryBreakdown(periodOnly, 'income'), 'bar-fill--success');
+        renderBars('pub-expense-bars', SKMStore.computeCategoryBreakdown(periodOnly, 'expense'), 'bar-fill--error');
+
+        const tbody = document.getElementById('pub-rows');
+        const mobileRows = document.getElementById('pub-mobile-rows');
+
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="4" class="empty-state">Belum ada transaksi tercatat untuk filter ini.</td></tr>';
+          mobileRows.innerHTML = '<div class="card empty-state">Belum ada transaksi tercatat untuk filter ini.</div>';
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(function (tx) {
+          const isInc = tx.type === 'income';
+          const amountClass = isInc ? 'text-success' : 'text-error';
+          return (
+            '<tr>' +
+              '<td class="text-muted nowrap">' + SKMStore.formatDateShort(tx.date) + '</td>' +
+              '<td>' + SKMUI.escapeHtml(tx.category) + '</td>' +
+              '<td>' + SKMUI.escapeHtml(tx.note) + '</td>' +
+              '<td class="text-right tabular-nums nowrap ' + amountClass + '">' +
+                SKMStore.formatSignedCurrency(tx.amount, tx.type) +
+              '</td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        mobileRows.innerHTML = filtered.map(function (tx) {
+          const isInc = tx.type === 'income';
+          const amountClass = isInc ? 'text-success' : 'text-error';
+          return (
+            '<article class="tx-mobile-card">' +
+              '<div class="tx-mobile-top">' +
+                '<div>' +
+                  '<p class="tx-mobile-title">' + SKMUI.escapeHtml(tx.category) + '</p>' +
+                  '<p class="tx-mobile-meta">' + SKMUI.escapeHtml(tx.note) + ' • ' + SKMStore.formatDateShort(tx.date) + '</p>' +
+                '</div>' +
+                '<p class="tabular-nums nowrap ' + amountClass + '" style="margin:0;font-size:14px">' +
+                  SKMStore.formatSignedCurrency(tx.amount, tx.type) +
+                '</p>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+      }
+
+      [monthSelect, yearSelect, catSelect].forEach(function (el) {
+        el.addEventListener('change', renderPublic);
+      });
+
+      try {
+        allTransactions = await SKMStore.getTransactions();
+        syncYears();
+        renderPublic();
+      } catch (err) {
+        SKMUI.showErrorBanner('pub-error-banner', err.message);
+        document.getElementById('pub-rows').innerHTML =
+          '<tr><td colspan="4" class="empty-state">Data belum dapat dimuat dari Supabase.</td></tr>';
+        document.getElementById('pub-mobile-rows').innerHTML =
+          '<div class="card empty-state">Data belum dapat dimuat dari Supabase.</div>';
+        document.getElementById('pub-income-bars').innerHTML = '';
+        document.getElementById('pub-expense-bars').innerHTML = '';
+      }
+    })();
+  </script>
+</body>
+</html>
